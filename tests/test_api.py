@@ -59,6 +59,13 @@ def test_auth_register_login_and_me(client):
     assert me.status_code == 200
     assert me.json()["email"] == email
 
+    login_by_email = client.post(
+        "/api/v1/auth/login",
+        data={"username": email, "password": password},
+    )
+    assert login_by_email.status_code == 200
+    assert login_by_email.json()["access_token"]
+
 
 def test_knowledge_graph_extraction(client):
     resp = client.post(

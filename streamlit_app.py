@@ -48,22 +48,14 @@ st.markdown(
         margin-bottom: 2rem;
     }
 
-    .glass-card {
-        background: rgba(17, 25, 40, 0.75);
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        background: rgba(17, 25, 40, 0.72);
         backdrop-filter: blur(16px) saturate(180%);
         -webkit-backdrop-filter: blur(16px) saturate(180%);
-        border: 1px solid rgba(255, 255, 255, 0.125);
-        border-radius: 16px;
-        padding: 24px;
-        margin-bottom: 24px;
+        border: 1px solid rgba(255, 255, 255, 0.125) !important;
+        border-radius: 16px !important;
+        padding: 16px !important;
         box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-
-    .glass-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 15px 45px rgba(0, 242, 254, 0.15);
-        border: 1px solid rgba(0, 242, 254, 0.3);
     }
 
     div[data-testid="metric-container"] {
@@ -201,7 +193,6 @@ def dashboard_overview():
     with col4:
         st.metric(label="Groq LPU Inference", value="Ready" if sys_status.get("groq_configured") else "Key Missing")
 
-    st.markdown("<div class='glass-card'>", unsafe_allow_html=True)
     st.subheader("Registered Cognitive Modules")
     if engines:
         cols = st.columns(2)
@@ -209,14 +200,12 @@ def dashboard_overview():
             cols[idx % 2].success(f"✅ {eng}")
     else:
         st.warning("Backend API is currently unreachable. Start `uvicorn app.main:app --host 127.0.0.1 --port 8000` to view live status.")
-    st.markdown("</div>", unsafe_allow_html=True)
 
 
 def vision_intelligence():
     st.markdown("<h1 class='premium-header'>Vision Intelligence</h1>", unsafe_allow_html=True)
     st.markdown("<p class='sub-header'>Powered by YOLOv8 Spatial Reasoning & Object Counting.</p>", unsafe_allow_html=True)
 
-    st.markdown("<div class='glass-card'>", unsafe_allow_html=True)
     tab1, tab2, tab3 = st.tabs(["🖼️ Upload Image", "📷 Live Camera", "🎥 Analyze Video"])
 
     with tab1:
@@ -251,7 +240,6 @@ def vision_intelligence():
                         st.error(f"Engine Error: {response.text}")
                 except Exception as e:
                     st.error(f"Neural Link Failed: {e}")
-    st.markdown("</div>", unsafe_allow_html=True)
 
 
 def _process_image_detection(file_buffer):
@@ -298,7 +286,6 @@ def language_intelligence():
     st.markdown("<h1 class='premium-header'>Language Intelligence</h1>", unsafe_allow_html=True)
     st.markdown("<p class='sub-header'>Powered by Groq LPUs & Qdrant Vector Memory.</p>", unsafe_allow_html=True)
 
-    st.markdown("<div class='glass-card'>", unsafe_allow_html=True)
     st.subheader("1. Feed AI Memory (Upload Documents)")
     uploaded_file = st.file_uploader("Upload a PDF or Text Document", type=["txt", "pdf"])
 
@@ -331,9 +318,7 @@ def language_intelligence():
                         st.error(resp.text)
                 except Exception as e:
                     st.error(f"Neural Link Failed: {e}")
-    st.markdown("</div>", unsafe_allow_html=True)
 
-    st.markdown("<div class='glass-card'>", unsafe_allow_html=True)
     st.subheader("2. Ask the AI (Conversational RAG)")
 
     if "messages" not in st.session_state:
@@ -361,14 +346,12 @@ def language_intelligence():
                         st.error(f"Engine Error: {response.text}")
                 except Exception as e:
                     st.error(f"Neural Link Failed: {e}")
-    st.markdown("</div>", unsafe_allow_html=True)
 
 
 def speech_intelligence():
     st.markdown("<h1 class='premium-header'>Speech Intelligence</h1>", unsafe_allow_html=True)
     st.markdown("<p class='sub-header'>Powered by Groq Cloud (Whisper v3 + Llama 3 Translation).</p>", unsafe_allow_html=True)
 
-    st.markdown("<div class='glass-card'>", unsafe_allow_html=True)
     uploaded_file = st.file_uploader("Upload Audio Stream", type=["wav", "mp3", "m4a"])
 
     if uploaded_file is not None:
@@ -392,14 +375,12 @@ def speech_intelligence():
                         st.error(f"Engine Error: {response.status_code}")
                 except Exception as e:
                     st.error(f"Neural Link Failed: {e}")
-    st.markdown("</div>", unsafe_allow_html=True)
 
 
 def knowledge_graph():
     st.markdown("<h1 class='premium-header'>Knowledge Graph</h1>", unsafe_allow_html=True)
     st.markdown("<p class='sub-header'>Interactive Entity Extraction & Dependency Relationship Mapping.</p>", unsafe_allow_html=True)
 
-    st.markdown("<div class='glass-card'>", unsafe_allow_html=True)
     text_input = st.text_area(
         "Input text to extract structured entities & relations:",
         height=120,
@@ -457,14 +438,12 @@ def knowledge_graph():
                     st.error(f"Neural Link Failed: {e}")
         else:
             st.warning("Please enter some text.")
-    st.markdown("</div>", unsafe_allow_html=True)
 
 
 def predictions():
     st.markdown("<h1 class='premium-header'>Predictive Intelligence</h1>", unsafe_allow_html=True)
     st.markdown("<p class='sub-header'>Real Prophet Time-Series Forecasting & Isolation Forest Anomaly Detection.</p>", unsafe_allow_html=True)
 
-    st.markdown("<div class='glass-card'>", unsafe_allow_html=True)
     col1, col2 = st.columns([1, 3])
 
     with col1:
@@ -561,14 +540,12 @@ def predictions():
                         st.error(f"Neural Link Failed: {e}")
         else:
             st.info("Configure your data source and click 'Run Real Forecast & Anomaly Scan'.")
-    st.markdown("</div>", unsafe_allow_html=True)
 
 
 def decision_intelligence():
     st.markdown("<h1 class='premium-header'>Decision & Multi-Agent AI</h1>", unsafe_allow_html=True)
     st.markdown("<p class='sub-header'>Policy Optimization & Multi-Agent Cognitive Orchestration.</p>", unsafe_allow_html=True)
 
-    st.markdown("<div class='glass-card'>", unsafe_allow_html=True)
     st.subheader("1. Operational State Policy Advisor")
     c1, c2, c3, c4 = st.columns(4)
     cpu = c1.slider("CPU Load (%)", 0, 100, 82)
@@ -594,9 +571,7 @@ def decision_intelligence():
                     st.error(f"Engine Error: {response.text}")
             except Exception as e:
                 st.error(f"Neural Link Failed: {e}")
-    st.markdown("</div>", unsafe_allow_html=True)
 
-    st.markdown("<div class='glass-card'>", unsafe_allow_html=True)
     st.subheader("2. Multi-Agent Coordinator (Memory + Knowledge + Reasoning + Decision)")
     goal = st.text_area(
         "Enter a complex operational or research goal for the Coordinator Agent:",
@@ -625,34 +600,28 @@ def decision_intelligence():
                         st.error(f"Engine Error: {resp.text}")
                 except Exception as e:
                     st.error(f"Neural Link Failed: {e}")
-    st.markdown("</div>", unsafe_allow_html=True)
 
 
 def api_keys_settings():
     st.markdown("<h1 class='premium-header'>API Key Management</h1>", unsafe_allow_html=True)
     st.markdown("<p class='sub-header'>Securely configure your cloud provider keys for instant processing.</p>", unsafe_allow_html=True)
 
-    st.markdown("<div class='glass-card'>", unsafe_allow_html=True)
     st.subheader("Groq Cloud (LPU Inference)")
     st.markdown("Required for instant processing in the **Speech Engine**, **Language Engine**, **Reasoning**, and **Decision**.")
 
     config = load_config()
     new_groq_key = st.text_input("Groq API Key", type="password", value=config.get("GROQ_API_KEY", ""), help="Starts with gsk_...")
 
-    st.markdown("<div class='glass-card'>", unsafe_allow_html=True)
     st.subheader("Database (PostgreSQL)")
     st.markdown("Leave empty to use local SQLite (`atlasmind.db`).")
     new_pg_url = st.text_input("PostgreSQL Connection URL", type="password", value=config.get("POSTGRES_URL", ""), help="postgres://user:pass@host:5432/db")
-    st.markdown("</div>", unsafe_allow_html=True)
 
-    st.markdown("<div class='glass-card'>", unsafe_allow_html=True)
     st.subheader("Email (SMTP Server)")
     st.markdown("Required to send real password reset emails.")
     new_smtp_host = st.text_input("SMTP Host", value=config.get("SMTP_HOST", ""), help="smtp.gmail.com")
     new_smtp_port = st.text_input("SMTP Port", value=str(config.get("SMTP_PORT", "587")))
     new_smtp_user = st.text_input("SMTP Username (Email)", value=config.get("SMTP_USER", ""))
     new_smtp_pass = st.text_input("SMTP App Password", type="password", value=config.get("SMTP_PASS", ""))
-    st.markdown("</div>", unsafe_allow_html=True)
 
     if st.button("Save Keys", use_container_width=True):
         config["GROQ_API_KEY"] = new_groq_key
@@ -664,7 +633,6 @@ def api_keys_settings():
         save_config(config)
         st.success("API Keys saved successfully! The backend will use these keys automatically.")
 
-    st.markdown("</div>", unsafe_allow_html=True)
 
 
 if __name__ == "__main__":

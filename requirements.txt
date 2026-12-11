@@ -1,0 +1,68 @@
+# Web & API
+fastapi
+uvicorn
+pydantic
+pydantic-settings
+email-validator
+python-multipart
+websockets
+streamlit
+streamlit-agraph
+
+# Database & Storage
+sqlalchemy
+alembic
+psycopg2-binary
+asyncpg
+aiosqlite
+neo4j
+qdrant-client
+redis
+
+# Authentication
+passlib
+bcrypt==3.2.2
+python-jose[cryptography]
+
+# AI & Machine Learning
+torch
+torchvision
+transformers
+sentence-transformers
+langchain
+langgraph
+llama-index
+opencv-python-headless
+ultralytics
+groq
+imageio-ffmpeg
+spacy
+easyocr
+scikit-learn
+xgboost
+lightgbm
+prophet
+stable-baselines3
+networkx
+torch-geometric
+
+# Data Processing & Math
+numpy
+pandas
+polars
+scipy
+PyPDF2
+
+# Reporting & Visualization
+reportlab
+openpyxl
+plotly
+altair
+matplotlib
+
+# Utilities & Testing
+python-dotenv
+httpx
+requests
+pytest
+gunicorn

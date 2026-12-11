@@ -1,0 +1,52 @@
+# Python & Virtual Environment
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Secrets & Environment Configuration
+.env
+config.json
+
+# Local Databases, Vector Storage & Logs
+*.db
+*.sqlite
+*.sqlite3
+local_qdrant/
+logs/
+*.log
+
+# Large Model Weights & Test Media
+*.pt
+*.onnx
+*.bin
+*.mp3
+*.wav
+*.mp4
+*.avi
+*.mov
+uploads/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# College Presentation Docs & One-off Generators
+*.docx
+*.pdf
+er_diagram.png
+generate_*.py
+debug_env.py
+fix_ffmpeg.py
+reset_pass.py
+test_hash.py
+test_hf.py
+test_whisper*.py
+literature_survey.md
+presentation_survey.md
+AtlasMind_IEEE_Paper.html

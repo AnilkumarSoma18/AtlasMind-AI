@@ -12,7 +12,7 @@ class PredictionService:
     def __init__(self):
         self.anomaly_detector = IsolationForest(contamination=0.1, random_state=42)
 
-    async def forecast(self, time_series_data: list, periods: int = 30):
+    async def forecast(self, time_series_data: list, periods: int = 30, interval_width: float = 0.95):
         if len(time_series_data) < 2:
             return {"status": "error", "error": "At least 2 data points are required for forecasting."}
 
@@ -22,7 +22,7 @@ class PredictionService:
         df = df.sort_values("ds").reset_index(drop=True)
 
         try:
-            model = Prophet(daily_seasonality=False)
+            model = Prophet(daily_seasonality=False, interval_width=interval_width)
             model.fit(df[["ds", "y"]])
             future = model.make_future_dataframe(periods=periods)
             forecast_df = model.predict(future)
@@ -31,6 +31,8 @@ class PredictionService:
             engine_used = "prophet"
         except Exception:
             # Lightweight linear regression fallback if Prophet backend fails on edge inputs
+            z_map = {0.80: 1.28, 0.95: 1.96, 0.99: 2.58}
+            z_score = z_map.get(round(interval_width, 2), 1.96)
             x = np.arange(len(df), dtype=float)
             slope, intercept = np.polyfit(x, df["y"].values, 1)
             residual_std = float(np.std(df["y"].values - (slope * x + intercept)) or 1.0)
@@ -42,8 +44,8 @@ class PredictionService:
                 {
                     "ds": future_dates.strftime("%Y-%m-%d"),
                     "yhat": yhat,
-                    "yhat_lower": yhat - 1.96 * residual_std,
-                    "yhat_upper": yhat + 1.96 * residual_std,
+                    "yhat_lower": yhat - z_score * residual_std,
+                    "yhat_upper": yhat + z_score * residual_std,
                 }
             )
             engine_used = "linear-fallback"

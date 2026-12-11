@@ -13,7 +13,7 @@ class SpeechService:
         if not api_key:
             return {
                 "status": "error",
-                "error": "Groq API Key is missing. Please configure it in the '🔑 API Keys' page.",
+                "error": "Groq API Key is missing. Please configure it in the 'API Keys' page.",
             }
 
         try:

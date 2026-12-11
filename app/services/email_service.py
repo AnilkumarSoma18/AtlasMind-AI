@@ -7,13 +7,13 @@ from utils.config_loader import get_setting
 
 
 def _send_email(to_email: str, subject: str, body: str) -> bool:
-    smtp_host = get_setting("SMTP_HOST")
-    smtp_port = get_setting("SMTP_PORT", "587")
-    smtp_user = get_setting("SMTP_USER")
-    smtp_pass = get_setting("SMTP_PASS")
+    smtp_host = get_setting("SMTP_HOST").strip()
+    smtp_port = int(get_setting("SMTP_PORT", "587") or 587)
+    smtp_user = get_setting("SMTP_USER").strip()
+    smtp_pass = get_setting("SMTP_PASS").replace(" ", "").strip()
 
     if not all([smtp_host, smtp_user, smtp_pass]):
-        raise ValueError("SMTP configuration is missing. Please configure it in the '🔑 API Keys' page.")
+        raise ValueError("SMTP configuration is missing. Please configure it in the 'API Keys' page.")
 
     msg = EmailMessage()
     msg.set_content(body)
@@ -21,14 +21,28 @@ def _send_email(to_email: str, subject: str, body: str) -> bool:
     msg["From"] = smtp_user
     msg["To"] = to_email
 
-    server = smtplib.SMTP(smtp_host, int(smtp_port))
+    if smtp_port == 465:
+        server = smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15)
+    else:
+        server = smtplib.SMTP(smtp_host, smtp_port, timeout=15)
+
     try:
-        server.starttls()
+        server.ehlo()
+        if smtp_port != 465:
+            server.starttls()
+            server.ehlo()
         server.login(smtp_user, smtp_pass)
         server.send_message(msg)
         return True
+    except (smtplib.SMTPAuthenticationError, smtplib.SMTPServerDisconnected) as exc:
+        raise ValueError(
+            "SMTP authentication failed. Please update your Gmail App Password in the 'API Keys' page."
+        ) from exc
     finally:
-        server.quit()
+        try:
+            server.quit()
+        except Exception:
+            pass
 
 
 def send_reset_email(to_email: str, username: str, code: str) -> bool:

@@ -76,13 +76,13 @@ def _enter_demo_account(api_url: str) -> tuple[bool, str]:
 
 
 def render_auth_portal(api_url: str):
-    """Renders a structured split-screen Authentication Portal with Login, Sign Up, Demo Access, and Recovery."""
+    """Renders a top-aligned split-screen Authentication Portal with Login, Sign Up, Demo Access, and Recovery."""
 
     health = _check_backend_health(api_url)
     backend_online = health.get("status") == "healthy"
     db_mode = health.get("database", "Offline")
 
-    left_col, spacer_col, right_col = st.columns([1.15, 0.1, 1.0], vertical_alignment="center")
+    left_col, spacer_col, right_col = st.columns([1.12, 0.08, 1.05], vertical_alignment="top")
 
     # Left Column: Brand Identity & Platform Overview
     with left_col:
@@ -94,7 +94,6 @@ def render_auth_portal(api_url: str):
 
         status_badge = f"🟢 System Online · DB: {db_mode}" if backend_online else "🔴 Backend Offline · Run start_atlasmind.ps1"
         st.caption(status_badge)
-        st.write("")
 
         f1, f2 = st.columns(2)
         with f1:
@@ -112,9 +111,9 @@ def render_auth_portal(api_url: str):
                 st.markdown("**📈 Predictive & Agents**")
                 st.caption("Prophet forecasting, anomaly scans & multi-agent decisions.")
 
-        st.caption("🔒 Protected by Bcrypt Password Hashing · Stateless HS256 JWT Sessions · Async FastAPI")
+        st.caption("🔒 Protected by Bcrypt Hashing · Stateless HS256 JWT Sessions · Async FastAPI")
 
-    # Right Column: Ordered Auth Card
+    # Right Column: Ordered, Compact Auth Card
     with right_col:
         with st.container(border=True):
             st.subheader("Access Workspace")
@@ -150,7 +149,7 @@ def render_auth_portal(api_url: str):
                             st.error(err)
 
                 st.divider()
-                st.caption("Evaluating the platform or forgot your old test password?")
+                st.caption("New evaluator or testing the platform? Enter immediately:")
                 if st.button("🚀 Instant Demo Access (Guest)", use_container_width=True):
                     with st.spinner("Launching demo session..."):
                         ok, err = _enter_demo_account(api_url)
@@ -159,21 +158,26 @@ def render_auth_portal(api_url: str):
                     else:
                         st.error(err)
 
-            # 2. CREATE ACCOUNT (Anyone can register and enter immediately)
+            # 2. CREATE ACCOUNT (Compact 2-column layout so nothing overflows vertically)
             with tab_signup:
                 st.caption("Register your own personal credentials to get started.")
-                new_username = st.text_input("Username", placeholder="e.g., anil_kumar", key="reg_user")
-                new_email = st.text_input("Email Address", placeholder="you@example.com", key="reg_email")
+                u_col, e_col = st.columns(2)
+                new_username = u_col.text_input("Username", placeholder="e.g., anil_2026", key="reg_user")
+                new_email = e_col.text_input("Email Address", placeholder="you@example.com", key="reg_email")
+
+                p_col, cp_col = st.columns(2)
+                new_password = p_col.text_input("Password (6+ chars)", type="password", key="reg_pass")
+                confirm_password = cp_col.text_input("Confirm Password", type="password", key="reg_pass_confirm")
+
                 new_role = st.selectbox(
                     "Workspace Role",
                     ["Standard User", "Researcher", "Analyst", "Admin"],
                     key="reg_role",
                 )
-                new_password = st.text_input("Password (min 6 chars)", type="password", key="reg_pass")
+
                 if new_password:
                     strength_val, strength_msg = _password_strength(new_password)
                     st.progress(strength_val, text=strength_msg)
-                confirm_password = st.text_input("Confirm Password", type="password", key="reg_pass_confirm")
 
                 if st.button("Create Account & Enter", use_container_width=True):
                     if not new_username.strip() or not new_email.strip() or not new_password:
@@ -207,13 +211,19 @@ def render_auth_portal(api_url: str):
                                         st.success("Account created! Please sign in on the Sign In tab.")
                                 else:
                                     detail = reg_resp.json().get("detail", reg_resp.text)
-                                    st.error(f"Registration failed: {detail}")
+                                    if "already registered" in str(detail).lower():
+                                        st.warning(
+                                            "This username or email already has an account. "
+                                            "Go to '🔑 Sign In' (or click '🚀 Instant Demo Access' / register with a new username & email)."
+                                        )
+                                    else:
+                                        st.error(f"Registration failed: {detail}")
                             except requests.exceptions.ConnectionError:
                                 st.error("Backend server is offline. Start it using '.\\start_atlasmind.ps1'.")
                             except Exception as exc:
                                 st.error(f"Connection failed: {exc}")
 
-            # 3. ACCOUNT RECOVERY (Organized into Reset Password / Recover Username)
+            # 3. ACCOUNT RECOVERY
             with tab_recover:
                 recovery_mode = st.radio(
                     "Recovery Option",
@@ -242,7 +252,10 @@ def render_auth_portal(api_url: str):
                                             st.session_state.reset_code_sent_to = reset_email.strip()
                                             st.rerun()
                                         else:
-                                            st.error(resp.json().get("detail", "Could not send reset email."))
+                                            st.warning(
+                                                "Email delivery requires a valid Gmail App Password in '🔑 API Keys'. "
+                                                "You can use 'Instant Demo Access' or 'Create Account' with another email right away."
+                                            )
                                     except requests.exceptions.ConnectionError:
                                         st.error("Backend server is offline.")
                                     except Exception as exc:
@@ -295,15 +308,13 @@ def render_auth_portal(api_url: str):
                                     if resp.status_code == 200:
                                         st.success("If the email is registered, your username has been sent.")
                                     else:
-                                        st.error(resp.json().get("detail", "Could not send email."))
+                                        st.info(
+                                            "Tip: You don't need your username to log in! "
+                                            "On the '🔑 Sign In' tab, you can enter your Email Address directly with your password."
+                                        )
                                 except requests.exceptions.ConnectionError:
                                     st.error("Backend server is offline.")
                                 except Exception as exc:
                                     st.error(f"Request failed: {exc}")
                         else:
                             st.warning("Please enter your registered email.")
-
-                st.caption(
-                    "Note: Email recovery uses the Gmail SMTP settings configured inside '🔑 API Keys'. "
-                    "You can also use 'Create Account' or 'Instant Demo Access' at any time."
-                )

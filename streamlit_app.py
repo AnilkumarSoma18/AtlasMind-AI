@@ -30,6 +30,11 @@ st.markdown(
         font-family: 'Outfit', sans-serif;
     }
 
+    .block-container {
+        padding-top: 2rem !important;
+        padding-bottom: 1.5rem !important;
+    }
+
     .premium-header {
         background: linear-gradient(135deg, #00c6ff 0%, #0072ff 100%);
         -webkit-background-clip: text;

@@ -29,7 +29,7 @@ def test_root_and_health(client):
     assert len(body["engines"]) >= 7
 
 
-def test_auth_register_login_and_me(client):
+def test_auth_register_login_and_me(client, monkeypatch):
     suffix = uuid.uuid4().hex[:8]
     username = f"testuser_{suffix}"
     email = f"{username}@example.com"
@@ -65,6 +65,55 @@ def test_auth_register_login_and_me(client):
     )
     assert login_by_email.status_code == 200
     assert login_by_email.json()["access_token"]
+
+    # Forgot email hint
+    hint_resp = client.post("/api/v1/auth/forgot-email", json={"username": username})
+    assert hint_resp.status_code == 200
+    assert hint_resp.json()["masked_email"] is not None
+
+    # Email-only password reset flow (capture code via monkeypatched email sender)
+    captured = {}
+
+    def _fake_send_reset_email(to_email, uname, code):
+        captured["email"] = to_email
+        captured["code"] = code
+        return True
+
+    monkeypatch.setattr("app.routers.auth_router.send_reset_email", _fake_send_reset_email)
+    fp_resp = client.post("/api/v1/auth/forgot-password", json={"email": email})
+    assert fp_resp.status_code == 200
+    assert captured["email"] == email
+
+    new_pw = "UpdatedPass456!"
+    rp_resp = client.post(
+        "/api/v1/auth/reset-password",
+        json={"email": email, "code": captured["code"], "new_password": new_pw},
+    )
+    assert rp_resp.status_code == 200
+
+    relogin = client.post("/api/v1/auth/login", data={"username": email, "password": new_pw})
+    assert relogin.status_code == 200
+    new_token = relogin.json()["access_token"]
+
+    # Update profile username & password
+    updated_user = f"upd_{suffix}"
+    prof_resp = client.put(
+        "/api/v1/auth/profile",
+        json={
+            "new_username": updated_user,
+            "current_password": new_pw,
+            "new_password": "FinalPass789!",
+        },
+        headers={"Authorization": f"Bearer {new_token}"},
+    )
+    assert prof_resp.status_code == 200
+    assert prof_resp.json()["user"]["username"] == updated_user
+
+    final_login = client.post(
+        "/api/v1/auth/login",
+        data={"username": updated_user, "password": "FinalPass789!"},
+    )
+    assert final_login.status_code == 200
 
 
 def test_knowledge_graph_extraction(client):

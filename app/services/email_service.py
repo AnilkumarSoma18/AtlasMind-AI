@@ -6,7 +6,7 @@ from email.message import EmailMessage
 from utils.config_loader import get_setting
 
 
-def _send_email(to_email: str, subject: str, body: str) -> bool:
+def _connect_smtp():
     smtp_host = get_setting("SMTP_HOST").strip()
     smtp_port = int(get_setting("SMTP_PORT", "587") or 587)
     smtp_user = get_setting("SMTP_USER").strip()
@@ -14,12 +14,6 @@ def _send_email(to_email: str, subject: str, body: str) -> bool:
 
     if not all([smtp_host, smtp_user, smtp_pass]):
         raise ValueError("SMTP configuration is missing. Please configure it in the 'API Keys' page.")
-
-    msg = EmailMessage()
-    msg.set_content(body)
-    msg["Subject"] = subject
-    msg["From"] = smtp_user
-    msg["To"] = to_email
 
     if smtp_port == 465:
         server = smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15)
@@ -32,12 +26,40 @@ def _send_email(to_email: str, subject: str, body: str) -> bool:
             server.starttls()
             server.ehlo()
         server.login(smtp_user, smtp_pass)
-        server.send_message(msg)
-        return True
+        return server, smtp_user
     except (smtplib.SMTPAuthenticationError, smtplib.SMTPServerDisconnected) as exc:
+        try:
+            server.quit()
+        except Exception:
+            pass
         raise ValueError(
             "SMTP authentication failed. Please update your Gmail App Password in the 'API Keys' page."
         ) from exc
+
+
+def test_smtp_connection() -> bool:
+    """Verify configured SMTP credentials can authenticate successfully."""
+    server, _ = _connect_smtp()
+    try:
+        return True
+    finally:
+        try:
+            server.quit()
+        except Exception:
+            pass
+
+
+def _send_email(to_email: str, subject: str, body: str) -> bool:
+    server, smtp_user = _connect_smtp()
+    msg = EmailMessage()
+    msg.set_content(body)
+    msg["Subject"] = subject
+    msg["From"] = smtp_user
+    msg["To"] = to_email
+
+    try:
+        server.send_message(msg)
+        return True
     finally:
         try:
             server.quit()

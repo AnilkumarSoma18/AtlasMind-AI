@@ -161,6 +161,7 @@ def main_application():
             "🕸️ Knowledge Graph": knowledge_graph,
             "📈 Predictive AI": predictions,
             "🧠 Decision & Agents": decision_intelligence,
+            "👤 Account": account_settings,
             "🔑 API Keys": api_keys_settings,
         }
 
@@ -641,6 +642,47 @@ def decision_intelligence():
                         st.error(f"Neural Link Failed: {e}")
 
 
+def account_settings():
+    st.markdown("<h1 class='premium-header'>Account & Credentials</h1>", unsafe_allow_html=True)
+    st.markdown("<p class='sub-header'>Update your username, email address, or password anytime.</p>", unsafe_allow_html=True)
+
+    user_info = _fetch_current_user()
+    if not user_info:
+        st.warning("Unable to load profile. Ensure the backend server is running.")
+        return
+
+    with st.container(border=True):
+        st.subheader("Update Profile & Login Credentials")
+        c1, c2 = st.columns(2)
+        new_username = c1.text_input("Username", value=user_info.get("username", ""))
+        new_email = c2.text_input("Email Address", value=user_info.get("email", ""))
+
+        st.divider()
+        st.caption("Leave password fields blank if you only want to update your username or email.")
+        p1, p2 = st.columns(2)
+        current_password = p1.text_input("Current Password", type="password", key="acct_curr_pw")
+        new_password = p2.text_input("New Password (min 6 chars)", type="password", key="acct_new_pw")
+
+        if st.button("Update Credentials", use_container_width=True):
+            payload = {"new_username": new_username.strip(), "new_email": new_email.strip()}
+            if new_password:
+                payload["current_password"] = current_password
+                payload["new_password"] = new_password
+            try:
+                resp = requests.put(f"{API_URL}/auth/profile", json=payload, headers=_auth_headers(), timeout=10)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    if data.get("access_token"):
+                        st.session_state.token = data["access_token"]
+                    st.success("Your credentials have been updated!")
+                    time.sleep(0.5)
+                    st.rerun()
+                else:
+                    st.error(resp.json().get("detail", "Could not update credentials."))
+            except Exception as exc:
+                st.error(f"Connection Failed: {exc}")
+
+
 def api_keys_settings():
     st.markdown("<h1 class='premium-header'>API Key Management</h1>", unsafe_allow_html=True)
     st.markdown("<p class='sub-header'>Securely configure your cloud provider keys for instant processing.</p>", unsafe_allow_html=True)
@@ -659,13 +701,14 @@ def api_keys_settings():
 
     with st.container(border=True):
         st.subheader("Email (SMTP Server)")
-        st.markdown("Required to send real password reset emails.")
+        st.markdown("Required to send real password reset and username recovery emails.")
         new_smtp_host = st.text_input("SMTP Host", value=config.get("SMTP_HOST", ""), help="smtp.gmail.com")
         new_smtp_port = st.text_input("SMTP Port", value=str(config.get("SMTP_PORT", "587")))
         new_smtp_user = st.text_input("SMTP Username (Email)", value=config.get("SMTP_USER", ""))
         new_smtp_pass = st.text_input("SMTP App Password", type="password", value=config.get("SMTP_PASS", ""))
 
-    if st.button("Save Keys", use_container_width=True):
+    b1, b2 = st.columns(2)
+    if b1.button("Save Keys", use_container_width=True):
         config["GROQ_API_KEY"] = new_groq_key
         config["POSTGRES_URL"] = new_pg_url
         config["SMTP_HOST"] = new_smtp_host
@@ -674,6 +717,18 @@ def api_keys_settings():
         config["SMTP_PASS"] = new_smtp_pass
         save_config(config)
         st.success("API Keys saved successfully! The backend will now permanently use these keys.")
+
+    if b2.button("Test SMTP Email Connection", use_container_width=True):
+        with st.spinner("Testing SMTP connection..."):
+            try:
+                resp = requests.post(f"{API_URL}/system/test-smtp", headers=_auth_headers(), timeout=15)
+                data = resp.json()
+                if data.get("status") == "success":
+                    st.success(data.get("message"))
+                else:
+                    st.error(data.get("error"))
+            except Exception as exc:
+                st.error(f"SMTP test failed: {exc}")
 
 
 if __name__ == "__main__":

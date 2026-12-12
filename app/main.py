@@ -77,6 +77,18 @@ async def system_status():
     }
 
 
+from app.services.email_service import test_smtp_connection
+
+
+@app.post("/api/v1/system/test-smtp")
+async def verify_smtp():
+    try:
+        test_smtp_connection()
+        return {"status": "success", "message": "SMTP connection and login verified."}
+    except Exception as exc:
+        return {"status": "error", "error": str(exc)}
+
+
 app.include_router(auth_router.router, prefix="/api/v1/auth", tags=["Authentication"])
 app.include_router(vision_router.router, prefix="/api/v1/vision", tags=["Vision Engine"])
 app.include_router(language_router.router, prefix="/api/v1/language", tags=["Language Engine"])

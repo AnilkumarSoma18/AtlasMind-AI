@@ -53,36 +53,14 @@ def _login_with_credentials(api_url: str, identifier: str, password: str) -> tup
         return False, f"Connection failed: {exc}"
 
 
-def _enter_demo_account(api_url: str) -> tuple[bool, str]:
-    demo_user = "demo_guest"
-    demo_email = "demo_guest@atlasmind.local"
-    demo_pass = "AtlasMindDemo2026!"
-    try:
-        requests.post(
-            f"{api_url}/auth/register",
-            json={
-                "username": demo_user,
-                "email": demo_email,
-                "password": demo_pass,
-                "role": "Researcher",
-            },
-            timeout=8,
-        )
-    except requests.exceptions.ConnectionError:
-        return False, "Backend server is offline. Start it using '.\\start_atlasmind.ps1'."
-    except Exception:
-        pass
-    return _login_with_credentials(api_url, demo_user, demo_pass)
-
-
 def render_auth_portal(api_url: str):
-    """Renders a top-aligned split-screen Authentication Portal with Login, Sign Up, Demo Access, and Recovery."""
+    """Renders a top-aligned split-screen Authentication Portal with Login, Sign Up, and full Credential Recovery."""
 
     health = _check_backend_health(api_url)
     backend_online = health.get("status") == "healthy"
     db_mode = health.get("database", "Offline")
 
-    left_col, spacer_col, right_col = st.columns([1.12, 0.08, 1.05], vertical_alignment="top")
+    left_col, _, right_col = st.columns([1.12, 0.08, 1.05], vertical_alignment="top")
 
     # Left Column: Brand Identity & Platform Overview
     with left_col:
@@ -113,7 +91,7 @@ def render_auth_portal(api_url: str):
 
         st.caption("🔒 Protected by Bcrypt Hashing · Stateless HS256 JWT Sessions · Async FastAPI")
 
-    # Right Column: Ordered, Compact Auth Card
+    # Right Column: Ordered, Real Auth Portal
     with right_col:
         with st.container(border=True):
             st.subheader("Access Workspace")
@@ -121,7 +99,7 @@ def render_auth_portal(api_url: str):
                 ["🔑 Sign In", "✨ Create Account", "🛠️ Recover Access"]
             )
 
-            # 1. SIGN IN (Primary first tab, proper form submission on Enter)
+            # 1. SIGN IN
             with tab_login:
                 with st.form("login_form", clear_on_submit=False):
                     identifier = st.text_input(
@@ -148,19 +126,11 @@ def render_auth_portal(api_url: str):
                         else:
                             st.error(err)
 
-                st.divider()
-                st.caption("New evaluator or testing the platform? Enter immediately:")
-                if st.button("🚀 Instant Demo Access (Guest)", use_container_width=True):
-                    with st.spinner("Launching demo session..."):
-                        ok, err = _enter_demo_account(api_url)
-                    if ok:
-                        st.rerun()
-                    else:
-                        st.error(err)
+                st.caption("Forgot your password, username, or email? Switch to the **🛠️ Recover Access** tab above.")
 
-            # 2. CREATE ACCOUNT (Compact 2-column layout so nothing overflows vertically)
+            # 2. CREATE ACCOUNT
             with tab_signup:
-                st.caption("Register your own personal credentials to get started.")
+                st.caption("Register your personal account to get started.")
                 u_col, e_col = st.columns(2)
                 new_username = u_col.text_input("Username", placeholder="e.g., anil_2026", key="reg_user")
                 new_email = e_col.text_input("Email Address", placeholder="you@example.com", key="reg_email")
@@ -202,7 +172,7 @@ def render_auth_portal(api_url: str):
                                     timeout=10,
                                 )
                                 if reg_resp.status_code == 201:
-                                    ok, err = _login_with_credentials(api_url, new_username.strip(), new_password)
+                                    ok, _ = _login_with_credentials(api_url, new_username.strip(), new_password)
                                     if ok:
                                         st.success("Account created! Entering workspace...")
                                         time.sleep(0.4)
@@ -213,8 +183,8 @@ def render_auth_portal(api_url: str):
                                     detail = reg_resp.json().get("detail", reg_resp.text)
                                     if "already registered" in str(detail).lower():
                                         st.warning(
-                                            "This username or email already has an account. "
-                                            "Go to '🔑 Sign In' (or click '🚀 Instant Demo Access' / register with a new username & email)."
+                                            "This email or username is already registered. "
+                                            "Use '🔑 Sign In' or reset your password under '🛠️ Recover Access'."
                                         )
                                     else:
                                         st.error(f"Registration failed: {detail}")
@@ -223,82 +193,96 @@ def render_auth_portal(api_url: str):
                             except Exception as exc:
                                 st.error(f"Connection failed: {exc}")
 
-            # 3. ACCOUNT RECOVERY
+            # 3. ACCOUNT RECOVERY (Password, Username, and Email Hint)
             with tab_recover:
                 recovery_mode = st.radio(
-                    "Recovery Option",
-                    ["Reset Password", "Recover Username"],
+                    "What did you forget?",
+                    ["Forgot Password", "Forgot Username", "Forgot Email"],
                     horizontal=True,
                 )
 
-                if recovery_mode == "Reset Password":
-                    if "reset_code_sent_to" not in st.session_state:
-                        st.session_state.reset_code_sent_to = None
+                if recovery_mode == "Forgot Password":
+                    if "reset_target" not in st.session_state:
+                        st.session_state.reset_target = None
 
-                    if not st.session_state.reset_code_sent_to:
-                        reset_username = st.text_input("Username", key="reset_user")
-                        reset_email = st.text_input("Registered Email", key="reset_email")
+                    if not st.session_state.reset_target:
+                        reset_identifier = st.text_input(
+                            "Registered Email or Username",
+                            placeholder="e.g., somaanil14@gmail.com",
+                            key="reset_identifier",
+                        )
                         if st.button("Send 6-Digit Reset Code", use_container_width=True):
-                            if reset_username.strip() and reset_email.strip():
+                            if reset_identifier.strip():
+                                payload = (
+                                    {"email": reset_identifier.strip()}
+                                    if "@" in reset_identifier
+                                    else {"username": reset_identifier.strip()}
+                                )
                                 with st.spinner("Sending verification email..."):
                                     try:
                                         resp = requests.post(
                                             f"{api_url}/auth/forgot-password",
-                                            json={"username": reset_username.strip(), "email": reset_email.strip()},
+                                            json=payload,
                                             timeout=15,
                                         )
                                         if resp.status_code == 200:
-                                            st.success(f"If the account matches, a reset code was sent to {reset_email}.")
-                                            st.session_state.reset_code_sent_to = reset_email.strip()
+                                            st.success("Verification code sent to your registered email inbox.")
+                                            st.session_state.reset_target = reset_identifier.strip()
                                             st.rerun()
                                         else:
-                                            st.warning(
-                                                "Email delivery requires a valid Gmail App Password in '🔑 API Keys'. "
-                                                "You can use 'Instant Demo Access' or 'Create Account' with another email right away."
-                                            )
+                                            st.error(resp.json().get("detail", "Could not send reset email."))
                                     except requests.exceptions.ConnectionError:
                                         st.error("Backend server is offline.")
                                     except Exception as exc:
                                         st.error(f"Request failed: {exc}")
                             else:
-                                st.warning("Please enter both your username and registered email.")
+                                st.warning("Please enter your registered email or username.")
                     else:
-                        st.info(f"Verification code requested for {st.session_state.reset_code_sent_to}")
-                        verification_code = st.text_input("6-Digit Code")
-                        reset_new_password = st.text_input("New Password (min 6 chars)", type="password")
+                        st.info(f"Enter the 6-digit code sent to the inbox for: {st.session_state.reset_target}")
+                        verification_code = st.text_input("6-Digit Code", key="reset_code_input")
+                        reset_new_password = st.text_input("New Password (min 6 chars)", type="password", key="reset_new_pw")
+                        if reset_new_password:
+                            s_val, s_msg = _password_strength(reset_new_password)
+                            st.progress(s_val, text=s_msg)
                         b1, b2 = st.columns(2)
-                        if b1.button("Verify & Reset", use_container_width=True):
+                        if b1.button("Reset Password & Sign In", use_container_width=True):
                             if verification_code.strip() and len(reset_new_password) >= 6:
                                 try:
                                     resp = requests.post(
                                         f"{api_url}/auth/reset-password",
                                         json={
-                                            "email": st.session_state.reset_code_sent_to,
+                                            "email": st.session_state.reset_target,
                                             "code": verification_code.strip(),
                                             "new_password": reset_new_password,
                                         },
                                         timeout=10,
                                     )
                                     if resp.status_code == 200:
-                                        st.success("Password reset! You can now sign in.")
-                                        st.session_state.reset_code_sent_to = None
-                                        time.sleep(0.8)
-                                        st.rerun()
+                                        ok, _ = _login_with_credentials(
+                                            api_url, st.session_state.reset_target, reset_new_password
+                                        )
+                                        st.session_state.reset_target = None
+                                        if ok:
+                                            st.success("Password updated! Signing you in...")
+                                            time.sleep(0.5)
+                                            st.rerun()
+                                        else:
+                                            st.success("Password reset! You can now sign in.")
                                     else:
                                         st.error(resp.json().get("detail", "Reset failed."))
                                 except Exception as exc:
                                     st.error(f"Request failed: {exc}")
                             else:
                                 st.warning("Enter the 6-digit code and a password of at least 6 characters.")
-                        if b2.button("Back", use_container_width=True):
-                            st.session_state.reset_code_sent_to = None
+                        if b2.button("Start Over", use_container_width=True):
+                            st.session_state.reset_target = None
                             st.rerun()
 
-                else:
-                    forgot_email = st.text_input("Registered Email", key="forgot_user_email")
+                elif recovery_mode == "Forgot Username":
+                    forgot_email = st.text_input("Registered Email", placeholder="you@example.com", key="forgot_user_email")
                     if st.button("Send Username to Email", use_container_width=True):
                         if forgot_email.strip():
-                            with st.spinner("Checking account registry..."):
+                            with st.spinner("Sending username to your inbox..."):
                                 try:
                                     resp = requests.post(
                                         f"{api_url}/auth/forgot-username",
@@ -306,15 +290,39 @@ def render_auth_portal(api_url: str):
                                         timeout=15,
                                     )
                                     if resp.status_code == 200:
-                                        st.success("If the email is registered, your username has been sent.")
+                                        st.success("If that email is registered, your username has been sent to your inbox.")
                                     else:
-                                        st.info(
-                                            "Tip: You don't need your username to log in! "
-                                            "On the '🔑 Sign In' tab, you can enter your Email Address directly with your password."
-                                        )
+                                        st.error(resp.json().get("detail", "Could not send email."))
                                 except requests.exceptions.ConnectionError:
                                     st.error("Backend server is offline.")
                                 except Exception as exc:
                                     st.error(f"Request failed: {exc}")
                         else:
                             st.warning("Please enter your registered email.")
+
+                else:  # Forgot Email
+                    lookup_username = st.text_input("Enter Your Username", placeholder="e.g., Anil9", key="lookup_email_user")
+                    if st.button("Find Registered Email Hint", use_container_width=True):
+                        if lookup_username.strip():
+                            with st.spinner("Looking up account..."):
+                                try:
+                                    resp = requests.post(
+                                        f"{api_url}/auth/forgot-email",
+                                        json={"username": lookup_username.strip()},
+                                        timeout=10,
+                                    )
+                                    if resp.status_code == 200:
+                                        hint = resp.json().get("masked_email")
+                                        if hint:
+                                            st.success(f"Registered Email: **{hint}**")
+                                            st.caption("You can reset your password using your Username or Email under 'Forgot Password'.")
+                                        else:
+                                            st.info("If that username exists, check your primary inbox.")
+                                    else:
+                                        st.error(resp.json().get("detail", "Lookup failed."))
+                                except requests.exceptions.ConnectionError:
+                                    st.error("Backend server is offline.")
+                                except Exception as exc:
+                                    st.error(f"Request failed: {exc}")
+                        else:
+                            st.warning("Please enter your username.")

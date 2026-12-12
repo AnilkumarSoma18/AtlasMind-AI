@@ -233,6 +233,7 @@ def vision_intelligence():
     st.markdown("<p class='sub-header'>Powered by YOLOv8 Spatial Reasoning & Object Counting.</p>", unsafe_allow_html=True)
 
     with st.container(border=True):
+        conf_threshold = st.slider("Detection Confidence Threshold", 0.15, 0.90, 0.25, 0.05)
         tab1, tab2, tab3 = st.tabs(["🖼️ Upload Image", "📷 Live Camera", "🎥 Analyze Video"])
 
         with tab1:
@@ -241,13 +242,13 @@ def vision_intelligence():
             if uploaded_file is not None:
                 st.image(uploaded_file, caption="Input Image", use_container_width=True)
                 if st.button("Run Spatial Detection (Image)"):
-                    _process_image_detection(uploaded_file)
+                    _process_image_detection(uploaded_file, conf_threshold)
 
         with tab2:
             st.subheader("Live Real-time Capture")
             camera_photo = st.camera_input("Take a photo of your environment")
             if camera_photo is not None and st.button("Analyze Live Feed"):
-                _process_image_detection(camera_photo)
+                _process_image_detection(camera_photo, conf_threshold)
 
         with tab3:
             st.subheader("Video Scene Report")
@@ -270,7 +271,7 @@ def vision_intelligence():
                         st.error(f"Neural Link Failed: {e}")
 
 
-def _process_image_detection(file_buffer):
+def _process_image_detection(file_buffer, conf_threshold: float = 0.25):
     with st.spinner("Engaging vision neural networks..."):
         files = {"file": (file_buffer.name, file_buffer.getvalue(), file_buffer.type)}
         try:
@@ -278,14 +279,16 @@ def _process_image_detection(file_buffer):
             if response.status_code == 200:
                 st.success("Analysis Complete")
                 data = response.json()
-                img = Image.open(io.BytesIO(file_buffer.getvalue()))
+                img = Image.open(io.BytesIO(file_buffer.getvalue())).convert("RGB")
                 draw = ImageDraw.Draw(img)
                 object_counts = {}
 
                 for obj in data.get("objects", []):
+                    confidence = obj["confidence"]
+                    if confidence < conf_threshold:
+                        continue
                     bbox = obj["bbox"]
                     name = obj["name"]
-                    confidence = obj["confidence"]
                     label = f"{name} ({confidence:.2f})"
                     object_counts[name] = object_counts.get(name, 0) + 1
                     draw.rectangle(bbox, outline="#FF4B4B", width=4)
@@ -297,13 +300,22 @@ def _process_image_detection(file_buffer):
                     draw.text((left, max(0, top - 20)), label, fill="#FF4B4B", font=font)
 
                 st.image(img, caption="Object Detection Results", use_container_width=True)
+                out_buf = io.BytesIO()
+                img.save(out_buf, format="PNG")
+                st.download_button(
+                    "📥 Download Annotated Image",
+                    data=out_buf.getvalue(),
+                    file_name=f"detected_{file_buffer.name}.png",
+                    mime="image/png",
+                )
+
                 if object_counts:
                     st.subheader("Scene Breakdown")
                     cols = st.columns(min(4, len(object_counts)))
                     for idx, (name, count) in enumerate(object_counts.items()):
                         cols[idx % 4].metric(label=name.capitalize(), value=count)
                 else:
-                    st.info("No recognizable objects detected in this frame.")
+                    st.info("No objects matched the selected confidence threshold.")
             else:
                 st.error(f"Engine Error: {response.status_code}")
         except Exception as e:
@@ -349,10 +361,18 @@ def language_intelligence():
                         st.error(f"Neural Link Failed: {e}")
 
     with st.container(border=True):
-        st.subheader("2. Ask the AI (Conversational RAG)")
+        c_head1, c_head2, c_head3 = st.columns([3, 1, 1])
+        c_head1.subheader("2. Ask the AI (Conversational RAG)")
 
         if "messages" not in st.session_state:
             st.session_state.messages = []
+
+        if st.session_state.messages:
+            chat_md = "\n\n".join(f"**{m['role'].capitalize()}:** {m['content']}" for m in st.session_state.messages)
+            c_head2.download_button("📥 Export Chat", data=chat_md, file_name="atlasmind_chat.md", mime="text/markdown")
+            if c_head3.button("Clear Chat"):
+                st.session_state.messages = []
+                st.rerun()
 
         for message in st.session_state.messages:
             with st.chat_message(message["role"]):
@@ -380,7 +400,7 @@ def language_intelligence():
 
 def speech_intelligence():
     st.markdown("<h1 class='premium-header'>Speech Intelligence</h1>", unsafe_allow_html=True)
-    st.markdown("<p class='sub-header'>Powered by Groq Cloud (Whisper v3 + Llama 3 Translation).</p>", unsafe_allow_html=True)
+    st.markdown("<p class='sub-header'>Powered by Groq Cloud (Whisper v3 + Active LLM Translation).</p>", unsafe_allow_html=True)
 
     with st.container(border=True):
         uploaded_file = st.file_uploader("Upload Audio Stream", type=["wav", "mp3", "m4a"])
@@ -398,8 +418,20 @@ def speech_intelligence():
                         if response.status_code == 200:
                             data = response.json()
                             if data.get("status") == "success":
-                                st.success(f"Instant Decoding Complete! (Processed in {elapsed:.2f}s)")
-                                st.code(data.get("transcription"), language="text")
+                                model_info = data.get("model", "whisper-large-v3")
+                                st.success(f"Decoding Complete in {elapsed:.2f}s via `{model_info}`")
+                                transcript = data.get("transcription", "")
+                                st.markdown("**Clean English Transcript:**")
+                                st.code(transcript, language="text")
+                                if data.get("raw_text") and data.get("raw_text") != transcript:
+                                    with st.expander("View Original Raw Whisper Transcript"):
+                                        st.write(data.get("raw_text"))
+                                st.download_button(
+                                    "📥 Download Transcript (.txt)",
+                                    data=transcript,
+                                    file_name=f"{uploaded_file.name}_transcript.txt",
+                                    mime="text/plain",
+                                )
                             else:
                                 st.error(f"Processing Error: {data.get('error')}")
                         else:
@@ -462,6 +494,12 @@ def knowledge_graph():
                             if nodes:
                                 config = Config(width=850, height=500, directed=True, physics=True, hierarchical=False)
                                 agraph(nodes=nodes, edges=edges, config=config)
+                                st.caption("Legend: Cyan = PERSON · Blue = ORG · Green = LOCATION/GPE · Gold = DATE · Purple = OTHER")
+                                t1, t2 = st.columns(2)
+                                if entities:
+                                    t1.dataframe(pd.DataFrame(entities), use_container_width=True)
+                                if relations:
+                                    t2.dataframe(pd.DataFrame(relations), use_container_width=True)
                             else:
                                 st.warning("No entities found to graph.")
                         else:
@@ -529,6 +567,15 @@ def predictions():
                                     fc_df = pd.DataFrame(f_data["forecast"])
                                     anomalies = a_data.get("anomalies", [])
 
+                                    latest_y = float(df_in["y"].iloc[-1])
+                                    end_yhat = float(fc_df["yhat"].iloc[-1])
+                                    pct_change = ((end_yhat - latest_y) / latest_y * 100.0) if latest_y else 0.0
+                                    k1, k2, k3, k4 = st.columns(4)
+                                    k1.metric("Latest Actual", f"{latest_y:.2f}")
+                                    k2.metric("Forecast Horizon End", f"{end_yhat:.2f}")
+                                    k3.metric("Projected Change", f"{pct_change:+.1f}%")
+                                    k4.metric("Anomalies Flagged", len(anomalies))
+
                                     fig = go.Figure()
                                     fig.add_trace(
                                         go.Scatter(x=df_in["ds"], y=df_in["y"], mode="lines+markers", name="Historical", line=dict(color="#4facfe", width=2.5))
@@ -566,10 +613,16 @@ def predictions():
                                         yaxis=dict(showgrid=True, gridcolor="rgba(128,128,128,0.15)"),
                                     )
                                     st.plotly_chart(fig, use_container_width=True)
-                                    trajectory = "upward" if fc_df["yhat"].iloc[-1] > df_in["y"].iloc[-1] else "downward"
+                                    trajectory = "upward" if end_yhat > latest_y else "downward"
                                     st.success(
                                         f"Forecasting complete ({f_data.get('engine')}, {confidence} CI). "
                                         f"Predicted trend shows {trajectory} trajectory | {len(anomalies)} anomalies detected."
+                                    )
+                                    st.download_button(
+                                        "📥 Download Forecast CSV",
+                                        data=fc_df.to_csv(index=False),
+                                        file_name="atlasmind_forecast.csv",
+                                        mime="text/csv",
                                     )
                             else:
                                 st.error(f"Backend error: {f_resp.text}")

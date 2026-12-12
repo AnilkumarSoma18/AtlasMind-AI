@@ -1,8 +1,6 @@
-"""Multi-factor Decision Intelligence engine combining policy scoring and Groq rationale."""
+"""Multi-factor Decision Intelligence engine combining policy scoring and active Groq rationale."""
 
-from groq import Groq
-
-from utils.config_loader import get_setting
+from utils.groq_client import chat_completion
 
 
 class DecisionService:
@@ -14,7 +12,6 @@ class DecisionService:
         latency_ms = float(state.get("latency_ms", 25))
         error_rate = float(state.get("error_rate", 0.5))
 
-        # Weighted operational stress index (0 - 100)
         stress_score = min(
             100.0,
             round(0.35 * cpu + 0.30 * memory + 0.20 * min(latency_ms / 5.0, 100.0) + 0.15 * min(error_rate * 10.0, 100.0), 2),
@@ -52,28 +49,17 @@ class DecisionService:
             f"Memory ({memory}%), Latency ({latency_ms}ms), and Error Rate ({error_rate}%)."
         )
 
-        api_key = get_setting("GROQ_API_KEY")
-        if api_key:
-            try:
-                client = Groq(api_key=api_key)
-                completion = client.chat.completions.create(
-                    model="llama-3.1-8b-instant",
-                    messages=[
-                        {
-                            "role": "system",
-                            "content": "You are an AI infrastructure decision advisor. Give a concise 2-sentence strategic rationale for the recommended action.",
-                        },
-                        {
-                            "role": "user",
-                            "content": f"Metrics: CPU={cpu}%, Memory={memory}%, Latency={latency_ms}ms, ErrorRate={error_rate}%. Recommended Action: {primary_action}.",
-                        },
-                    ],
-                    temperature=0.2,
-                    max_tokens=120,
-                )
-                rationale = completion.choices[0].message.content.strip()
-            except Exception:
-                pass
+        try:
+            ai_rationale, _ = chat_completion(
+                system_prompt="You are an AI infrastructure decision advisor. Give a concise 2-sentence strategic rationale for the recommended action.",
+                user_prompt=f"Metrics: CPU={cpu}%, Memory={memory}%, Latency={latency_ms}ms, ErrorRate={error_rate}%. Recommended Action: {primary_action}.",
+                temperature=0.2,
+                max_tokens=150,
+            )
+            if ai_rationale:
+                rationale = ai_rationale
+        except Exception:
+            pass
 
         return {
             "status": "success",

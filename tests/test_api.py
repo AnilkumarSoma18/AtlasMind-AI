@@ -1,6 +1,10 @@
 """End-to-end API verification tests for AtlasMind AI."""
 
+import os
 import uuid
+
+os.environ.setdefault("QDRANT_PATH", ":memory:")
+
 import pytest
 from fastapi.testclient import TestClient
 

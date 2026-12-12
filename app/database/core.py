@@ -104,8 +104,12 @@ def get_qdrant_client() -> QdrantClient:
         if qdrant_url:
             _qdrant_client = QdrantClient(url=qdrant_url)
         else:
-            os.makedirs("local_qdrant", exist_ok=True)
-            _qdrant_client = QdrantClient(path="local_qdrant")
+            qdrant_path = get_setting("QDRANT_PATH", "local_qdrant")
+            if qdrant_path == ":memory:":
+                _qdrant_client = QdrantClient(":memory:")
+            else:
+                os.makedirs(qdrant_path, exist_ok=True)
+                _qdrant_client = QdrantClient(path=qdrant_path)
     return _qdrant_client
 
 

@@ -115,6 +115,47 @@ def test_auth_register_login_and_me(client, monkeypatch):
     )
     assert final_login.status_code == 200
 
+    # Passwordless Email OTP login
+    otp_captured = {}
+
+    def _fake_send_otp(to_email, uname, code, purpose="Sign In"):
+        otp_captured["email"] = to_email
+        otp_captured["code"] = code
+        otp_captured["purpose"] = purpose
+        return True
+
+    monkeypatch.setattr("app.routers.auth_router.send_otp_email", _fake_send_otp)
+    send_otp_resp = client.post("/api/v1/auth/send-login-otp", json={"identifier": email})
+    assert send_otp_resp.status_code == 200
+    assert otp_captured["email"] == email
+
+    verify_otp_resp = client.post(
+        "/api/v1/auth/login-otp",
+        json={"identifier": email, "code": otp_captured["code"]},
+    )
+    assert verify_otp_resp.status_code == 200
+    assert verify_otp_resp.json()["access_token"]
+
+    # OTP-verified email replacement
+    new_email = f"new_{suffix}@example.com"
+    req_email_otp = client.post(
+        "/api/v1/auth/request-email-reset-otp",
+        json={"username": updated_user, "password": "FinalPass789!", "new_email": new_email},
+    )
+    assert req_email_otp.status_code == 200
+    assert otp_captured["email"] == new_email
+
+    conf_email_otp = client.post(
+        "/api/v1/auth/confirm-email-reset-otp",
+        json={"username": updated_user, "new_email": new_email, "code": otp_captured["code"]},
+    )
+    assert conf_email_otp.status_code == 200
+    new_jwt = conf_email_otp.json()["access_token"]
+
+    me_after = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {new_jwt}"})
+    assert me_after.status_code == 200
+    assert me_after.json()["email"] == new_email
+
 
 def test_knowledge_graph_extraction(client):
     resp = client.post(

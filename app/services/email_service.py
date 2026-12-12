@@ -92,3 +92,16 @@ def send_username_email(to_email: str, username: str) -> bool:
             "If you did not request this, please ignore this email."
         ),
     )
+
+
+def send_otp_email(to_email: str, username: str, code: str, purpose: str = "Sign In") -> bool:
+    """Send a 6-digit OTP verification code for passwordless login or email update."""
+    return _send_email(
+        to_email=to_email,
+        subject=f"AtlasMind AI Verification OTP ({purpose})",
+        body=(
+            f"Hello {username},\n\n"
+            f"Your 6-digit verification OTP for {purpose} is: {code}\n\n"
+            "This code expires in 10 minutes. If you did not request this, please ignore this email."
+        ),
+    )

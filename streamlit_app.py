@@ -1,4 +1,5 @@
 import io
+import os
 import time
 import numpy as np
 import pandas as pd
@@ -11,7 +12,7 @@ from streamlit_agraph import Config, Edge, Node, agraph
 from app.components.auth_ui import render_auth_portal
 from utils.config_loader import load_config, save_config
 
-API_URL = "http://127.0.0.1:8000/api/v1"
+API_URL = os.getenv("ATLASMIND_API_URL", "http://127.0.0.1:8000/api/v1")
 
 st.set_page_config(
     page_title="AtlasMind AI",

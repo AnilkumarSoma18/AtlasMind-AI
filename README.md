@@ -77,3 +77,16 @@ AtlasMind AI/
    ```powershell
    pytest -v
    ```
+
+---
+
+## Public Deployment (Global Access)
+
+To allow anyone worldwide to access your live AtlasMind AI workspace:
+1. **Backend (FastAPI):** Deploy this repository as a Web Service on **Render**, **Railway**, or a cloud VM with start command:
+   ```bash
+   uvicorn app.main:app --host 0.0.0.0 --port $PORT
+   ```
+   Set environment variables `GROQ_API_KEY`, `JWT_SECRET_KEY`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (Gmail App Password), and optional `POSTGRES_URL`.
+2. **Frontend (Streamlit):** Deploy `streamlit_app.py` (on Streamlit Community Cloud, Render, or Railway) and set `ATLASMIND_API_URL=https://<your-backend-domain>/api/v1`.
+3. **Quick Live Demo Tunnel (from your laptop):** Run `.\start_atlasmind.ps1` locally and expose port `8501` via Cloudflare Tunnel (`cloudflared tunnel --url http://localhost:8501`).

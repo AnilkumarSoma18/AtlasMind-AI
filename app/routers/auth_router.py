@@ -19,9 +19,9 @@ from app.authentication.auth import (
     verify_password,
 )
 from app.database.core import get_db
-from app.models.user import PasswordReset, User
+from app.models.user import OtpCode, PasswordReset, User
 from app.schemas.user import Token, UserCreate, UserResponse
-from app.services.email_service import send_reset_email, send_username_email
+from app.services.email_service import send_otp_email, send_reset_email, send_username_email
 
 router = APIRouter()
 
@@ -244,3 +244,162 @@ async def update_profile(
             "role": user.role,
         },
     }
+
+
+class SendLoginOtpRequest(BaseModel):
+    identifier: str
+
+
+@router.post("/send-login-otp")
+async def send_login_otp(req: SendLoginOtpRequest, db: AsyncSession = Depends(get_db)):
+    """Send a 6-digit passwordless sign-in OTP to the user's registered email."""
+    target = req.identifier.strip()
+    user = (
+        await db.execute(select(User).where((User.email == target) | (User.username == target)))
+    ).scalars().first()
+    if not user:
+        return {"message": "If an account exists, a login OTP was sent to its registered email."}
+
+    code = f"{random.randint(100000, 999999)}"
+    expires_at = int(time.time()) + (10 * 60)
+    db.add(
+        OtpCode(
+            user_id=user.id,
+            target_email=user.email,
+            purpose="login",
+            code=code,
+            expires_at=expires_at,
+        )
+    )
+    await db.commit()
+
+    try:
+        send_otp_email(user.email, user.username, code, purpose="Sign In")
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to send OTP email: {exc}")
+
+    return {"message": "Login OTP sent to your registered email.", "masked_email": _mask_email(user.email)}
+
+
+class VerifyLoginOtpRequest(BaseModel):
+    identifier: str
+    code: str
+
+
+@router.post("/login-otp", response_model=Token)
+async def login_with_otp(req: VerifyLoginOtpRequest, db: AsyncSession = Depends(get_db)):
+    """Verify a 6-digit login OTP and issue a signed JWT."""
+    target = req.identifier.strip()
+    user = (
+        await db.execute(select(User).where((User.email == target) | (User.username == target)))
+    ).scalars().first()
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid account or OTP.")
+
+    entry = (
+        await db.execute(
+            select(OtpCode)
+            .where(
+                (OtpCode.user_id == user.id)
+                & (OtpCode.purpose == "login")
+                & (OtpCode.code == req.code.strip())
+            )
+            .order_by(OtpCode.id.desc())
+        )
+    ).scalars().first()
+
+    if not entry:
+        raise HTTPException(status_code=400, detail="Invalid OTP code.")
+    if int(time.time()) > entry.expires_at:
+        raise HTTPException(status_code=400, detail="OTP code has expired.")
+
+    await db.execute(delete(OtpCode).where((OtpCode.user_id == user.id) & (OtpCode.purpose == "login")))
+    await db.commit()
+
+    access_token = create_access_token(
+        data={"sub": user.username},
+        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+    return {"access_token": access_token, "token_type": "bearer"}
+
+
+class RequestEmailResetOtp(BaseModel):
+    username: str
+    password: str
+    new_email: EmailStr
+
+
+@router.post("/request-email-reset-otp")
+async def request_email_reset_otp(req: RequestEmailResetOtp, db: AsyncSession = Depends(get_db)):
+    """Verify current username+password and email a 6-digit OTP to a new email address."""
+    user = await authenticate_user(db, req.username.strip(), req.password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Incorrect username or current password.")
+
+    new_email = req.new_email.strip()
+    conflict = (await db.execute(select(User).where(User.email == new_email))).scalars().first()
+    if conflict and conflict.id != user.id:
+        raise HTTPException(status_code=400, detail="That email is already linked to another account.")
+
+    code = f"{random.randint(100000, 999999)}"
+    expires_at = int(time.time()) + (10 * 60)
+    db.add(
+        OtpCode(
+            user_id=user.id,
+            target_email=new_email,
+            purpose="email_change",
+            code=code,
+            expires_at=expires_at,
+        )
+    )
+    await db.commit()
+
+    try:
+        send_otp_email(new_email, user.username, code, purpose="Update Email")
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to send OTP email: {exc}")
+
+    return {"message": f"6-digit OTP sent to {new_email}."}
+
+
+class ConfirmEmailResetOtp(BaseModel):
+    username: str
+    new_email: EmailStr
+    code: str
+
+
+@router.post("/confirm-email-reset-otp", response_model=Token)
+async def confirm_email_reset_otp(req: ConfirmEmailResetOtp, db: AsyncSession = Depends(get_db)):
+    """Verify the 6-digit OTP sent to the new email, update the user's email, and issue a JWT."""
+    user = (await db.execute(select(User).where(User.username == req.username.strip()))).scalars().first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    new_email = req.new_email.strip()
+    entry = (
+        await db.execute(
+            select(OtpCode)
+            .where(
+                (OtpCode.user_id == user.id)
+                & (OtpCode.target_email == new_email)
+                & (OtpCode.purpose == "email_change")
+                & (OtpCode.code == req.code.strip())
+            )
+            .order_by(OtpCode.id.desc())
+        )
+    ).scalars().first()
+
+    if not entry:
+        raise HTTPException(status_code=400, detail="Invalid OTP code.")
+    if int(time.time()) > entry.expires_at:
+        raise HTTPException(status_code=400, detail="OTP code has expired.")
+
+    user.email = new_email
+    await db.execute(delete(OtpCode).where((OtpCode.user_id == user.id) & (OtpCode.purpose == "email_change")))
+    await db.commit()
+
+    access_token = create_access_token(
+        data={"sub": user.username},
+        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+    return {"access_token": access_token, "token_type": "bearer"}

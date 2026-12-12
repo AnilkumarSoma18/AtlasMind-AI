@@ -54,7 +54,7 @@ def _login_with_credentials(api_url: str, identifier: str, password: str) -> tup
 
 
 def render_auth_portal(api_url: str):
-    """Renders a top-aligned split-screen Authentication Portal with Login, Sign Up, and full Credential Recovery."""
+    """Renders a top-aligned split-screen Authentication Portal with Password & Email-OTP Login, Sign Up, and OTP Recovery."""
 
     health = _check_backend_health(api_url)
     backend_online = health.get("status") == "healthy"
@@ -66,7 +66,7 @@ def render_auth_portal(api_url: str):
     with left_col:
         st.markdown("<h1 class='premium-header'>🌌 AtlasMind AI</h1>", unsafe_allow_html=True)
         st.markdown(
-            "<p class='sub-header'>Unified Multimodal Cognitive Intelligence Platform — combining Vision, RAG Language Memory, Speech, Knowledge Graphs, and Predictive Agents.</p>",
+            "<p class='sub-header'>Unified Multimodal Cognitive Intelligence Platform — accessible anywhere with real OTP security.</p>",
             unsafe_allow_html=True,
         )
 
@@ -89,7 +89,7 @@ def render_auth_portal(api_url: str):
                 st.markdown("**📈 Predictive & Agents**")
                 st.caption("Prophet forecasting, anomaly scans & multi-agent decisions.")
 
-        st.caption("🔒 Protected by Bcrypt Hashing · Stateless HS256 JWT Sessions · Async FastAPI")
+        st.caption("🔒 Protected by Bcrypt Hashing · 6-Digit Email OTP · Stateless HS256 JWT Sessions")
 
     # Right Column: Ordered, Real Auth Portal
     with right_col:
@@ -99,36 +99,102 @@ def render_auth_portal(api_url: str):
                 ["🔑 Sign In", "✨ Create Account", "🛠️ Recover Access"]
             )
 
-            # 1. SIGN IN
+            # 1. SIGN IN (Password OR 6-Digit Email OTP)
             with tab_login:
-                with st.form("login_form", clear_on_submit=False):
-                    identifier = st.text_input(
-                        "Username or Email",
-                        placeholder="Enter your username or email",
-                        key="login_identifier",
-                    )
-                    password = st.text_input(
-                        "Password",
-                        type="password",
-                        placeholder="Enter your password",
-                        key="login_password",
-                    )
-                    submitted = st.form_submit_button("Sign In", use_container_width=True)
+                login_method = st.radio(
+                    "Sign-in method",
+                    ["Password Sign In", "Email OTP Sign In"],
+                    horizontal=True,
+                )
 
-                if submitted:
-                    if not identifier.strip() or not password:
-                        st.warning("Please enter both your username/email and password.")
-                    else:
-                        with st.spinner("Authenticating credentials..."):
-                            ok, err = _login_with_credentials(api_url, identifier, password)
-                        if ok:
-                            st.rerun()
+                if login_method == "Password Sign In":
+                    with st.form("login_form", clear_on_submit=False):
+                        identifier = st.text_input(
+                            "Username or Email",
+                            placeholder="Enter your username or email",
+                            key="login_identifier",
+                        )
+                        password = st.text_input(
+                            "Password",
+                            type="password",
+                            placeholder="Enter your password",
+                            key="login_password",
+                        )
+                        submitted = st.form_submit_button("Sign In", use_container_width=True)
+
+                    if submitted:
+                        if not identifier.strip() or not password:
+                            st.warning("Please enter both your username/email and password.")
                         else:
-                            st.error(err)
+                            with st.spinner("Authenticating credentials..."):
+                                ok, err = _login_with_credentials(api_url, identifier, password)
+                            if ok:
+                                st.rerun()
+                            else:
+                                st.error(err)
+                else:
+                    if "login_otp_target" not in st.session_state:
+                        st.session_state.login_otp_target = None
 
-                st.caption("Forgot your password, username, or email? Switch to the **🛠️ Recover Access** tab above.")
+                    if not st.session_state.login_otp_target:
+                        otp_identifier = st.text_input(
+                            "Registered Email or Username",
+                            placeholder="e.g., somaanil14@gmail.com",
+                            key="login_otp_id",
+                        )
+                        if st.button("Send 6-Digit Login OTP", use_container_width=True):
+                            if otp_identifier.strip():
+                                with st.spinner("Sending login OTP to email..."):
+                                    try:
+                                        resp = requests.post(
+                                            f"{api_url}/auth/send-login-otp",
+                                            json={"identifier": otp_identifier.strip()},
+                                            timeout=15,
+                                        )
+                                        if resp.status_code == 200:
+                                            st.session_state.login_otp_target = otp_identifier.strip()
+                                            st.success("6-digit Login OTP sent to your registered email!")
+                                            st.rerun()
+                                        else:
+                                            st.error(resp.json().get("detail", "Failed to send OTP email."))
+                                    except requests.exceptions.ConnectionError:
+                                        st.error("Backend server is offline.")
+                                    except Exception as exc:
+                                        st.error(f"Request failed: {exc}")
+                            else:
+                                st.warning("Please enter your registered email or username.")
+                    else:
+                        st.info(f"Enter the 6-digit OTP sent to {st.session_state.login_otp_target}")
+                        otp_code = st.text_input("6-Digit OTP", key="login_otp_code")
+                        c1, c2 = st.columns(2)
+                        if c1.button("Verify OTP & Sign In", use_container_width=True):
+                            if otp_code.strip():
+                                try:
+                                    resp = requests.post(
+                                        f"{api_url}/auth/login-otp",
+                                        json={
+                                            "identifier": st.session_state.login_otp_target,
+                                            "code": otp_code.strip(),
+                                        },
+                                        timeout=10,
+                                    )
+                                    if resp.status_code == 200:
+                                        st.session_state.token = resp.json().get("access_token")
+                                        st.session_state.login_otp_target = None
+                                        st.rerun()
+                                    else:
+                                        st.error(resp.json().get("detail", "Invalid or expired OTP."))
+                                except Exception as exc:
+                                    st.error(f"Verification failed: {exc}")
+                            else:
+                                st.warning("Please enter the 6-digit OTP.")
+                        if c2.button("Change Email / Resend", use_container_width=True):
+                            st.session_state.login_otp_target = None
+                            st.rerun()
 
-            # 2. CREATE ACCOUNT
+                st.caption("Forgot password, email, or username? Use **🛠️ Recover Access** above.")
+
+            # 2. CREATE ACCOUNT (Anyone worldwide can register & enter immediately)
             with tab_signup:
                 st.caption("Register your personal account to get started.")
                 u_col, e_col = st.columns(2)
@@ -184,7 +250,7 @@ def render_auth_portal(api_url: str):
                                     if "already registered" in str(detail).lower():
                                         st.warning(
                                             "This email or username is already registered. "
-                                            "Use '🔑 Sign In' or reset your password under '🛠️ Recover Access'."
+                                            "Use '🔑 Sign In' (with Password or Email OTP) or '🛠️ Recover Access'."
                                         )
                                     else:
                                         st.error(f"Registration failed: {detail}")
@@ -193,15 +259,15 @@ def render_auth_portal(api_url: str):
                             except Exception as exc:
                                 st.error(f"Connection failed: {exc}")
 
-            # 3. ACCOUNT RECOVERY (Password, Username, and Email Hint)
+            # 3. ACCOUNT RECOVERY (OTP Password Reset, OTP Email Change, Username & Email Hint)
             with tab_recover:
                 recovery_mode = st.radio(
-                    "What did you forget?",
-                    ["Forgot Password", "Forgot Username", "Forgot Email"],
+                    "Choose recovery option",
+                    ["Reset Password (OTP)", "Change / Recover Email (OTP)", "Recover Username"],
                     horizontal=True,
                 )
 
-                if recovery_mode == "Forgot Password":
+                if recovery_mode == "Reset Password (OTP)":
                     if "reset_target" not in st.session_state:
                         st.session_state.reset_target = None
 
@@ -211,14 +277,14 @@ def render_auth_portal(api_url: str):
                             placeholder="e.g., somaanil14@gmail.com",
                             key="reset_identifier",
                         )
-                        if st.button("Send 6-Digit Reset Code", use_container_width=True):
+                        if st.button("Send Password Reset OTP", use_container_width=True):
                             if reset_identifier.strip():
                                 payload = (
                                     {"email": reset_identifier.strip()}
                                     if "@" in reset_identifier
                                     else {"username": reset_identifier.strip()}
                                 )
-                                with st.spinner("Sending verification email..."):
+                                with st.spinner("Sending 6-digit OTP..."):
                                     try:
                                         resp = requests.post(
                                             f"{api_url}/auth/forgot-password",
@@ -226,11 +292,11 @@ def render_auth_portal(api_url: str):
                                             timeout=15,
                                         )
                                         if resp.status_code == 200:
-                                            st.success("Verification code sent to your registered email inbox.")
+                                            st.success("6-digit OTP sent to your registered email inbox.")
                                             st.session_state.reset_target = reset_identifier.strip()
                                             st.rerun()
                                         else:
-                                            st.error(resp.json().get("detail", "Could not send reset email."))
+                                            st.error(resp.json().get("detail", "Could not send OTP email."))
                                     except requests.exceptions.ConnectionError:
                                         st.error("Backend server is offline.")
                                     except Exception as exc:
@@ -238,14 +304,14 @@ def render_auth_portal(api_url: str):
                             else:
                                 st.warning("Please enter your registered email or username.")
                     else:
-                        st.info(f"Enter the 6-digit code sent to the inbox for: {st.session_state.reset_target}")
-                        verification_code = st.text_input("6-Digit Code", key="reset_code_input")
+                        st.info(f"Enter the 6-digit OTP sent for: {st.session_state.reset_target}")
+                        verification_code = st.text_input("6-Digit OTP", key="reset_code_input")
                         reset_new_password = st.text_input("New Password (min 6 chars)", type="password", key="reset_new_pw")
                         if reset_new_password:
                             s_val, s_msg = _password_strength(reset_new_password)
                             st.progress(s_val, text=s_msg)
                         b1, b2 = st.columns(2)
-                        if b1.button("Reset Password & Sign In", use_container_width=True):
+                        if b1.button("Verify OTP & Reset Password", use_container_width=True):
                             if verification_code.strip() and len(reset_new_password) >= 6:
                                 try:
                                     resp = requests.post(
@@ -273,12 +339,101 @@ def render_auth_portal(api_url: str):
                                 except Exception as exc:
                                     st.error(f"Request failed: {exc}")
                             else:
-                                st.warning("Enter the 6-digit code and a password of at least 6 characters.")
+                                st.warning("Enter the 6-digit OTP and a password of at least 6 characters.")
                         if b2.button("Start Over", use_container_width=True):
                             st.session_state.reset_target = None
                             st.rerun()
 
-                elif recovery_mode == "Forgot Username":
+                elif recovery_mode == "Change / Recover Email (OTP)":
+                    if "email_otp_pending" not in st.session_state:
+                        st.session_state.email_otp_pending = None
+
+                    if not st.session_state.email_otp_pending:
+                        st.caption("Forgot your old email? Verify your Username & Password to bind a new Email with an OTP.")
+                        u_in = st.text_input("Your Username", key="chg_email_user")
+                        p_in = st.text_input("Your Password", type="password", key="chg_email_pass")
+                        ne_in = st.text_input("New Email Address", placeholder="new_email@gmail.com", key="chg_email_new")
+
+                        c1, c2 = st.columns(2)
+                        if c1.button("Send OTP to New Email", use_container_width=True):
+                            if u_in.strip() and p_in and ne_in.strip():
+                                with st.spinner("Sending 6-digit OTP to new email..."):
+                                    try:
+                                        resp = requests.post(
+                                            f"{api_url}/auth/request-email-reset-otp",
+                                            json={
+                                                "username": u_in.strip(),
+                                                "password": p_in,
+                                                "new_email": ne_in.strip(),
+                                            },
+                                            timeout=15,
+                                        )
+                                        if resp.status_code == 200:
+                                            st.session_state.email_otp_pending = {
+                                                "username": u_in.strip(),
+                                                "new_email": ne_in.strip(),
+                                            }
+                                            st.success(f"6-digit OTP sent to {ne_in.strip()}!")
+                                            st.rerun()
+                                        else:
+                                            st.error(resp.json().get("detail", "Could not send OTP."))
+                                    except requests.exceptions.ConnectionError:
+                                        st.error("Backend server is offline.")
+                                    except Exception as exc:
+                                        st.error(f"Request failed: {exc}")
+                            else:
+                                st.warning("Enter your username, current password, and new email.")
+                        if c2.button("Show Masked Email Hint", use_container_width=True):
+                            if u_in.strip():
+                                try:
+                                    resp = requests.post(
+                                        f"{api_url}/auth/forgot-email",
+                                        json={"username": u_in.strip()},
+                                        timeout=10,
+                                    )
+                                    hint = resp.json().get("masked_email")
+                                    if hint:
+                                        st.info(f"Current email hint: **{hint}**")
+                                    else:
+                                        st.info("No matching username found.")
+                                except Exception as exc:
+                                    st.error(f"Lookup failed: {exc}")
+                            else:
+                                st.warning("Enter your username first.")
+                    else:
+                        pending = st.session_state.email_otp_pending
+                        st.info(f"Enter the 6-digit OTP sent to {pending['new_email']}")
+                        e_otp = st.text_input("6-Digit OTP", key="confirm_email_otp_input")
+                        b1, b2 = st.columns(2)
+                        if b1.button("Verify OTP & Update Email", use_container_width=True):
+                            if e_otp.strip():
+                                try:
+                                    resp = requests.post(
+                                        f"{api_url}/auth/confirm-email-reset-otp",
+                                        json={
+                                            "username": pending["username"],
+                                            "new_email": pending["new_email"],
+                                            "code": e_otp.strip(),
+                                        },
+                                        timeout=10,
+                                    )
+                                    if resp.status_code == 200:
+                                        st.session_state.token = resp.json().get("access_token")
+                                        st.session_state.email_otp_pending = None
+                                        st.success("Email updated via OTP! Signing you in...")
+                                        time.sleep(0.5)
+                                        st.rerun()
+                                    else:
+                                        st.error(resp.json().get("detail", "Invalid or expired OTP."))
+                                except Exception as exc:
+                                    st.error(f"Verification failed: {exc}")
+                            else:
+                                st.warning("Please enter the 6-digit OTP.")
+                        if b2.button("Cancel", use_container_width=True):
+                            st.session_state.email_otp_pending = None
+                            st.rerun()
+
+                else:  # Recover Username
                     forgot_email = st.text_input("Registered Email", placeholder="you@example.com", key="forgot_user_email")
                     if st.button("Send Username to Email", use_container_width=True):
                         if forgot_email.strip():
@@ -299,30 +454,3 @@ def render_auth_portal(api_url: str):
                                     st.error(f"Request failed: {exc}")
                         else:
                             st.warning("Please enter your registered email.")
-
-                else:  # Forgot Email
-                    lookup_username = st.text_input("Enter Your Username", placeholder="e.g., Anil9", key="lookup_email_user")
-                    if st.button("Find Registered Email Hint", use_container_width=True):
-                        if lookup_username.strip():
-                            with st.spinner("Looking up account..."):
-                                try:
-                                    resp = requests.post(
-                                        f"{api_url}/auth/forgot-email",
-                                        json={"username": lookup_username.strip()},
-                                        timeout=10,
-                                    )
-                                    if resp.status_code == 200:
-                                        hint = resp.json().get("masked_email")
-                                        if hint:
-                                            st.success(f"Registered Email: **{hint}**")
-                                            st.caption("You can reset your password using your Username or Email under 'Forgot Password'.")
-                                        else:
-                                            st.info("If that username exists, check your primary inbox.")
-                                    else:
-                                        st.error(resp.json().get("detail", "Lookup failed."))
-                                except requests.exceptions.ConnectionError:
-                                    st.error("Backend server is offline.")
-                                except Exception as exc:
-                                    st.error(f"Request failed: {exc}")
-                        else:
-                            st.warning("Please enter your username.")

@@ -9,6 +9,14 @@ if (-Not (Test-Path $VenvPython)) {
     exit 1
 }
 
+# Stop any stale local uvicorn / streamlit processes from earlier runs so latest code loads cleanly
+Get-CimInstance Win32_Process | Where-Object {
+    ($_.Name -match "python|uvicorn|streamlit") -and
+    ($_.CommandLine -match "app\.main:app|streamlit_app\.py")
+} | ForEach-Object {
+    Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+}
+
 Write-Host "Starting AtlasMind AI Backend on http://127.0.0.1:8000 ..." -ForegroundColor Cyan
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$ProjectDir'; .\venv\Scripts\Activate.ps1; uvicorn app.main:app --host 127.0.0.1 --port 8000"
 

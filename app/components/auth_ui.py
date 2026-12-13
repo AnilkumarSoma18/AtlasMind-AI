@@ -158,9 +158,13 @@ def render_auth_portal(api_url: str):
                                             timeout=15,
                                         )
                                         if resp.status_code == 200:
-                                            st.session_state.login_otp_target = otp_identifier.strip()
-                                            st.success("6-digit Login OTP sent to your registered email!")
-                                            st.rerun()
+                                            body = resp.json()
+                                            if body.get("sent", True):
+                                                st.session_state.login_otp_target = otp_identifier.strip()
+                                                st.success("6-digit Login OTP sent to your registered email!")
+                                                st.rerun()
+                                            else:
+                                                st.warning(body.get("message"))
                                         else:
                                             st.error(resp.json().get("detail", "Failed to send OTP email."))
                                     except requests.exceptions.ConnectionError:
@@ -298,9 +302,13 @@ def render_auth_portal(api_url: str):
                                             timeout=15,
                                         )
                                         if resp.status_code == 200:
-                                            st.success("6-digit OTP sent to your registered email inbox.")
-                                            st.session_state.reset_target = reset_identifier.strip()
-                                            st.rerun()
+                                            body = resp.json()
+                                            if body.get("sent", True):
+                                                st.success("6-digit OTP sent to your registered email inbox.")
+                                                st.session_state.reset_target = reset_identifier.strip()
+                                                st.rerun()
+                                            else:
+                                                st.warning(body.get("message"))
                                         else:
                                             st.error(resp.json().get("detail", "Could not send OTP email."))
                                     except requests.exceptions.ConnectionError:

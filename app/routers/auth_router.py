@@ -96,7 +96,10 @@ async def forgot_password(req: ForgotPasswordRequest, db: AsyncSession = Depends
 
     user = (await db.execute(query)).scalars().first()
     if not user:
-        return {"message": "If an account matches, a reset code was sent."}
+        return {
+            "sent": False,
+            "message": "No account found with that email or username. Please register under 'Create Account' first.",
+        }
 
     code = f"{random.randint(100000, 999999)}"
     expiration_time = int(time.time()) + (15 * 60)
@@ -109,7 +112,7 @@ async def forgot_password(req: ForgotPasswordRequest, db: AsyncSession = Depends
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to send email: {exc}")
 
-    return {"message": "Reset code sent successfully.", "masked_email": _mask_email(user.email)}
+    return {"sent": True, "message": "Reset code sent successfully.", "masked_email": _mask_email(user.email)}
 
 
 class ResetPasswordRequest(BaseModel):
@@ -258,7 +261,10 @@ async def send_login_otp(req: SendLoginOtpRequest, db: AsyncSession = Depends(ge
         await db.execute(select(User).where((User.email == target) | (User.username == target)))
     ).scalars().first()
     if not user:
-        return {"message": "If an account exists, a login OTP was sent to its registered email."}
+        return {
+            "sent": False,
+            "message": "No account found with that email or username. Please register under 'Create Account' first.",
+        }
 
     code = f"{random.randint(100000, 999999)}"
     expires_at = int(time.time()) + (10 * 60)
@@ -278,7 +284,7 @@ async def send_login_otp(req: SendLoginOtpRequest, db: AsyncSession = Depends(ge
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to send OTP email: {exc}")
 
-    return {"message": "Login OTP sent to your registered email.", "masked_email": _mask_email(user.email)}
+    return {"sent": True, "message": "Login OTP sent to your registered email.", "masked_email": _mask_email(user.email)}
 
 
 class VerifyLoginOtpRequest(BaseModel):

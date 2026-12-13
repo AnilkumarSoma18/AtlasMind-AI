@@ -39,7 +39,9 @@ Thumbs.db
 # College Presentation Docs & One-off Generators
 *.docx
 *.pdf
+*.pptx
 er_diagram.png
+architecture_diagram.png
 generate_*.py
 debug_env.py
 fix_ffmpeg.py

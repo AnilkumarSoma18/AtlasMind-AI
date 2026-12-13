@@ -20,11 +20,16 @@ class KnowledgeService:
             try:
                 self.nlp = spacy.load("en_core_web_sm")
             except OSError:
-                subprocess.run(
-                    [sys.executable, "-m", "spacy", "download", "en_core_web_sm"],
-                    check=True,
-                )
-                self.nlp = spacy.load("en_core_web_sm")
+                try:
+                    subprocess.run(
+                        [sys.executable, "-m", "spacy", "download", "en_core_web_sm"],
+                        check=True,
+                    )
+                    self.nlp = spacy.load("en_core_web_sm")
+                except Exception:
+                    self.nlp = spacy.blank("en")
+                    if "sentencizer" not in self.nlp.pipe_names:
+                        self.nlp.add_pipe("sentencizer")
         return self.nlp
 
     def _extract_relations(self, doc) -> List[Dict[str, str]]:

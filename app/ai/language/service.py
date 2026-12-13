@@ -1,6 +1,4 @@
-"""Language intelligence service powered by active Groq LLMs with local Transformers fallback."""
-
-from transformers import pipeline
+"""Language intelligence service powered by active Groq LLMs with lazy local fallback."""
 
 from utils.groq_client import chat_completion
 
@@ -13,6 +11,8 @@ class LanguageService:
 
     def _get_local_llm(self):
         if self.llm is None:
+            from transformers import pipeline
+
             self.llm = pipeline("text-generation", model="distilgpt2", max_new_tokens=60)
         return self.llm
 

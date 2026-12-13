@@ -2,7 +2,6 @@
 
 import numpy as np
 import pandas as pd
-from prophet import Prophet
 from sklearn.ensemble import IsolationForest
 
 
@@ -22,6 +21,8 @@ class PredictionService:
         df = df.sort_values("ds").reset_index(drop=True)
 
         try:
+            from prophet import Prophet
+
             model = Prophet(daily_seasonality=False, interval_width=interval_width)
             model.fit(df[["ds", "y"]])
             future = model.make_future_dataframe(periods=periods)
@@ -30,7 +31,6 @@ class PredictionService:
             tail_df["ds"] = tail_df["ds"].dt.strftime("%Y-%m-%d")
             engine_used = "prophet"
         except Exception:
-            # Lightweight linear regression fallback if Prophet backend fails on edge inputs
             z_map = {0.80: 1.28, 0.95: 1.96, 0.99: 2.58}
             z_score = z_map.get(round(interval_width, 2), 1.96)
             x = np.arange(len(df), dtype=float)

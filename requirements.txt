@@ -5,19 +5,17 @@ pydantic
 pydantic-settings
 email-validator
 python-multipart
-websockets
 streamlit
 streamlit-agraph
+requests
 
 # Database & Storage
 sqlalchemy
-alembic
-psycopg2-binary
-asyncpg
 aiosqlite
+asyncpg
+psycopg2-binary
 neo4j
 qdrant-client
-redis
 
 # Authentication
 passlib
@@ -25,44 +23,22 @@ bcrypt==3.2.2
 python-jose[cryptography]
 
 # AI & Machine Learning
-torch
-torchvision
+groq
 transformers
 sentence-transformers
-langchain
-langgraph
-llama-index
 opencv-python-headless
 ultralytics
-groq
-imageio-ffmpeg
 spacy
-easyocr
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
 scikit-learn
-xgboost
-lightgbm
 prophet
-stable-baselines3
-networkx
-torch-geometric
 
-# Data Processing & Math
+# Data & Visualization
 numpy
 pandas
-polars
-scipy
-PyPDF2
-
-# Reporting & Visualization
-reportlab
-openpyxl
 plotly
-altair
-matplotlib
-
-# Utilities & Testing
+pillow
+PyPDF2
 python-dotenv
 httpx
-requests
 pytest
-gunicorn

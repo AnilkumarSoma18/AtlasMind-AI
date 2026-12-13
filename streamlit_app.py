@@ -21,6 +21,41 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+
+@st.cache_resource
+def _ensure_embedded_backend(api_url: str) -> bool:
+    """Start an embedded FastAPI/Uvicorn server automatically when deployed standalone (e.g. Streamlit Cloud)."""
+    if not api_url.startswith("http://127.0.0.1:8000"):
+        return False
+
+    health_url = "http://127.0.0.1:8000/health"
+    try:
+        if requests.get(health_url, timeout=1).status_code == 200:
+            return True
+    except Exception:
+        pass
+
+    import threading
+    import uvicorn
+    from app.main import app as fastapi_app
+
+    config = uvicorn.Config(fastapi_app, host="127.0.0.1", port=8000, log_level="warning")
+    server = uvicorn.Server(config)
+    server.install_signal_handlers = lambda: None
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+
+    for _ in range(40):
+        try:
+            if requests.get(health_url, timeout=1).status_code == 200:
+                return True
+        except Exception:
+            time.sleep(0.25)
+    return False
+
+
+_ensure_embedded_backend(API_URL)
+
 # Theme-adaptive Cyber-Glass UI CSS (compatible with Light, Dark, and System modes)
 st.markdown(
     """

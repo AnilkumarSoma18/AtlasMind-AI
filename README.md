@@ -80,13 +80,23 @@ AtlasMind AI/
 
 ---
 
-## Public Deployment (Global Access)
+## Public Deployment (Direct Streamlit Link for Global Access)
 
-To allow anyone worldwide to access your live AtlasMind AI workspace:
-1. **Backend (FastAPI):** Deploy this repository as a Web Service on **Render**, **Railway**, or a cloud VM with start command:
-   ```bash
-   uvicorn app.main:app --host 0.0.0.0 --port $PORT
+`streamlit_app.py` automatically launches the FastAPI backend in-process when hosted standalone, so you can deploy the entire platform on **one direct Streamlit link**:
+
+1. Push your code to GitHub (`AnilkumarSoma18/AtlasMind-AI`).
+2. Open [share.streamlit.io](https://share.streamlit.io), sign in with GitHub, and click **Create app**.
+3. Select:
+   - **Repository:** `AnilkumarSoma18/AtlasMind-AI`
+   - **Branch:** `main`
+   - **Main file path:** `streamlit_app.py`
+4. Open **Advanced settings → Secrets** and paste your keys in TOML format:
+   ```toml
+   GROQ_API_KEY = "gsk_..."
+   JWT_SECRET_KEY = "your_long_random_secret"
+   SMTP_HOST = "smtp.gmail.com"
+   SMTP_PORT = "587"
+   SMTP_USER = "your_email@gmail.com"
+   SMTP_PASS = "your_16_char_gmail_app_password"
    ```
-   Set environment variables `GROQ_API_KEY`, `JWT_SECRET_KEY`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (Gmail App Password), and optional `POSTGRES_URL`.
-2. **Frontend (Streamlit):** Deploy `streamlit_app.py` (on Streamlit Community Cloud, Render, or Railway) and set `ATLASMIND_API_URL=https://<your-backend-domain>/api/v1`.
-3. **Quick Live Demo Tunnel (from your laptop):** Run `.\start_atlasmind.ps1` locally and expose port `8501` via Cloudflare Tunnel (`cloudflared tunnel --url http://localhost:8501`).
+5. Click **Deploy!** — Streamlit will give you a public link like `https://atlasmind-ai.streamlit.app` accessible worldwide.

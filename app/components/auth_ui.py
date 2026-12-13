@@ -64,7 +64,13 @@ def render_auth_portal(api_url: str):
 
     # Left Column: Brand Identity & Platform Overview
     with left_col:
-        st.markdown("<h1 class='premium-header'>🌌 AtlasMind AI</h1>", unsafe_allow_html=True)
+        st.markdown(
+            "<div style='display:flex;align-items:center;gap:12px;'>"
+            "<span style='font-size:2.8rem;line-height:1;'>🌌</span>"
+            "<span class='premium-header'>AtlasMind AI</span>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
         st.markdown(
             "<p class='sub-header'>Unified Multimodal Cognitive Intelligence Platform — accessible anywhere with real OTP security.</p>",
             unsafe_allow_html=True,

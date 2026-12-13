@@ -20,7 +20,25 @@ Get-CimInstance Win32_Process | Where-Object {
 Write-Host "Starting AtlasMind AI Backend on http://127.0.0.1:8000 ..." -ForegroundColor Cyan
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$ProjectDir'; .\venv\Scripts\Activate.ps1; uvicorn app.main:app --host 127.0.0.1 --port 8000"
 
-Start-Sleep -Seconds 6
+Write-Host "Waiting for AI engines and backend API to become ready..." -ForegroundColor Yellow
+$ready = $false
+for ($i = 0; $i -lt 30; $i++) {
+    try {
+        $resp = Invoke-WebRequest -Uri "http://127.0.0.1:8000/health" -UseBasicParsing -TimeoutSec 2
+        if ($resp.StatusCode -eq 200) {
+            $ready = $true
+            break
+        }
+    } catch {
+        Start-Sleep -Seconds 1
+    }
+}
+
+if ($ready) {
+    Write-Host "Backend is ONLINE!" -ForegroundColor Green
+} else {
+    Write-Host "Backend is still warming up; opening Frontend now..." -ForegroundColor Yellow
+}
 
 Write-Host "Starting AtlasMind AI Frontend on http://localhost:8501 ..." -ForegroundColor Green
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$ProjectDir'; .\venv\Scripts\Activate.ps1; streamlit run streamlit_app.py"

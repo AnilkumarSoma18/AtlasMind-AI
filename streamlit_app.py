@@ -35,6 +35,14 @@ def _ensure_embedded_backend(api_url: str) -> bool:
     except Exception:
         pass
 
+    try:
+        if hasattr(st, "secrets"):
+            for k, v in st.secrets.items():
+                if isinstance(v, (str, int, float)) and k not in os.environ:
+                    os.environ[k] = str(v)
+    except Exception:
+        pass
+
     import threading
     import uvicorn
     from app.main import app as fastapi_app

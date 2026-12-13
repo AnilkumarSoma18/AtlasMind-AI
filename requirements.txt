@@ -10,7 +10,8 @@ streamlit-agraph
 requests
 
 # Database & Storage
-sqlalchemy
+sqlalchemy[asyncio]
+greenlet
 aiosqlite
 asyncpg
 psycopg2-binary
